@@ -1,11 +1,16 @@
 import os
 import json
 import logging
-from datetime import datetime
 from pprint import pformat
+from pyexpat.errors import messages
 
 import anthropic
 from dotenv import dotenv_values
+
+from gettime_tool import TOOL_DEFINITIONS as GETTIME_TOOL_DEFINITIONS
+from quote_tool import TOOL_DEFINITIONS as QUOTE_TOOL_DEFINITIONS
+
+TOOL_DEFINITIONS = GETTIME_TOOL_DEFINITIONS + QUOTE_TOOL_DEFINITIONS
 
 config = dotenv_values(".env")
 
@@ -19,28 +24,13 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-
-# === Tool implementations ===
-# Add your own functions here, then register them in TOOLS and AVAILABLE_FUNCTIONS below.
-
-def get_current_time():
-    return {"current_time": datetime.now().isoformat()}
-
-
 TOOLS = [
-    {
-        "name": "get_current_time",
-        "description": "Use this to get the current date and time.",
-        "input_schema": {
-            "type": "object",
-            "properties": {},
-            "required": [],
-        },
-    },
+    {k: v for k, v in tool.items() if k != "function"}
+    for tool in TOOL_DEFINITIONS
 ]
 
 AVAILABLE_FUNCTIONS = {
-    "get_current_time": get_current_time,
+    tool["name"]: tool["function"] for tool in TOOL_DEFINITIONS
 }
 
 
@@ -64,9 +54,9 @@ def run_conversation(messages, system="You are a helpful AI assistant."):
             messages=messages,
             tools=TOOLS,
         )
-        logger.info("--- Round %d ---", round)
+        logger.debug("--- Round %d ---", round)
         round += 1
-        logger.info("Response: %s", pformat(response.model_dump()))
+        logger.debug("Response: %s", pformat(response.model_dump()))
 
         messages.append({"role": "assistant", "content": response.content})
 
@@ -86,7 +76,15 @@ def main():
 
     response = run_conversation(messages)
 
-    logger.info("--- Full response: ---\n%s", pformat(response.model_dump()))
+    # logger.info("--- Full response: ---\n%s", pformat(response.model_dump()))
+    print("\n\n\n--- Response text: ---")
+    print(response.content[0].text)
+
+    messages = [
+        {"role": "user", "content": "Get me a random quote and explain what it means."},
+    ]
+
+    response = run_conversation(messages)
     print("\n\n\n--- Response text: ---")
     print(response.content[0].text)
 
